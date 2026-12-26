@@ -7,6 +7,6 @@ const store = createStore(resolve(process.env.DATA_DIR || '.data', 'courier.sqli
 const user = store.one('SELECT id FROM users WHERE email=?', email);
 if (!user) throw new Error('Account not found.');
 const password = await hashPassword(process.env.NEW_PASSWORD);
-store.transaction(() => { store.run('UPDATE users SET password_hash=? WHERE id=?', password, user.id); store.run('DELETE FROM sessions WHERE user_id=?', user.id); });
+store.transaction(() => { store.run('UPDATE users SET password_hash=? WHERE id=?', password, user.id); store.run('DELETE FROM sessions WHERE user_id=?', user.id); store.run('DELETE FROM account_tokens WHERE user_id=?', user.id); });
 store.close();
 console.log('Password changed and all account sessions revoked.');

@@ -15,4 +15,8 @@ if [ -n "${MAIL_ADMIN_TOKEN_FILE:-}" ]; then
   install -o node -g node -m 0400 "$MAIL_ADMIN_TOKEN_FILE" /run/courier-secrets/mail_admin_token
   export MAIL_ADMIN_TOKEN_FILE=/run/courier-secrets/mail_admin_token
 fi
+if [ -n "${SMTP_PASSWORD_FILE:-}" ]; then
+  install -o node -g node -m 0400 "$SMTP_PASSWORD_FILE" /run/courier-secrets/smtp_password
+  export SMTP_PASSWORD_FILE=/run/courier-secrets/smtp_password
+fi
 exec su -m -s /bin/sh node -c 'exec node platform/server.mjs'

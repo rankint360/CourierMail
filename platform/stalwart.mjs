@@ -16,6 +16,11 @@ export function createMailHost(env, transport = fetch) {
   }
   return {
     configured: Boolean(origin && env.MAIL_ADMIN_TOKEN),
+    async queueSummary() {
+      const result = await call('x:QueuedMessage/query', { limit: 1, calculateTotal: true });
+      if (!Number.isSafeInteger(result.total)) throw new Error('Queue count unavailable.');
+      return { total: result.total };
+    },
     async ensureDomain(domain) {
       const found = await call('x:Domain/query', { filter: { name: domain.name } });
       if (found.ids?.length) {
@@ -33,7 +38,10 @@ export function createMailHost(env, transport = fetch) {
       if (found.ids?.length) {
         const accounts = await call('x:Account/get', { ids: found.ids });
         const existing = accounts.list.find(x => x.name === name && x.domainId === domainId && x['@type'] === 'User');
-        if (existing) return existing.id;
+        if (existing) {
+          await call('x:Account/set', { update: { [existing.id]: { description: mailbox.display_name, credentials: { '0': { '@type': 'Password', secret: password } }, quotas: { maxDiskQuota: mailbox.quota_bytes } } } });
+          return existing.id;
+        }
       }
       const result = await call('x:Account/set', { create: { account: { '@type': 'User', name, domainId, description: mailbox.display_name, credentials: { '0': { '@type': 'Password', secret: password } }, quotas: { maxDiskQuota: mailbox.quota_bytes }, roles: { '@type': 'User' }, permissions: { '@type': 'Inherit' }, aliases: {} } } });
       return result.created.account.id;

@@ -86,6 +86,14 @@ async function api(request, env, url) {
     if (!result.list.length) fail('This message is no longer available.', 404);
     return json(result.list[0]);
   }
+  if (url.pathname === '/api/delivery' && request.method === 'GET') {
+    const id = url.searchParams.get('id');
+    if (!id || id.length > 512) fail('Choose a sent message.');
+    const [query] = await call(ctx, [['EmailSubmission/query', { filter: { emailIds: [id] }, limit: 10 }]]);
+    if (!query.ids?.length) return json({ submissions: [], available: false });
+    const [result] = await call(ctx, [['EmailSubmission/get', { ids: query.ids, properties: ['id', 'sendAt', 'undoStatus', 'deliveryStatus'] }]]);
+    return json({ submissions: result.list, available: result.list.some(x => x.deliveryStatus !== null && x.deliveryStatus !== undefined) });
+  }
   if (request.method !== 'POST') return json({ error: 'Unknown route.' }, 404);
   if (Number(request.headers.get('content-length') || 0) > 2 * 1024 * 1024) fail('Request too large.', 413);
   const body = await request.json();

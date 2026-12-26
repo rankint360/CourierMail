@@ -2,9 +2,11 @@
 
 Zavrill, its SQLite application database, Stalwart, and Caddy run on one Linux VPS using `infra/netcup/compose.yaml`. Render remains operational until a separately planned cutover. This package requires server and domain setup before it can host live email.
 
+See [Operations](OPERATIONS.md) for the current recovery/MFA, SMTP notification, monitoring, backup/restore and release procedures. Follow its production gates before opening service.
+
 ## Host preparation
 
-Use a maintained Debian or Ubuntu VPS with a dedicated static public IPv4, Docker Engine and Compose v2, Node.js 24+, Python 3, OpenSSL, util-linux (`flock`), and sufficient disk for mail plus backups. Start with 2 vCPU and 4 GB RAM, then measure actual usage. Install Docker from its official repository. Protect SSH with keys, apply security updates, and arrange encrypted off-server backups.
+Use a maintained Debian or Ubuntu VPS with a dedicated static public IPv4, Docker Engine and Compose v2, Node.js 24+, Python 3, OpenSSL, restic, curl, util-linux (`flock`), and sufficient disk for mail plus backups. Start with 2 vCPU and 4 GB RAM, then measure actual usage. Install Docker from its official repository. Protect SSH with keys, apply security updates, and arrange encrypted off-server backups.
 
 In Netcup SCP, remove the default SMTP mail block after reviewing the provider's policy. Permit inbound TCP 25, 465, 587, 993, 4190, 80 and 443 and UDP 443 if HTTP/3 is desired. Restrict SSH to trusted sources. Permit outbound TCP 25 and DNS. Docker-published ports require firewall rules in Docker's forwarding path or Netcup's upstream firewall. Do not rely solely on UFW rules. Port 8080 is bound to host loopback for private setup. Port 10000 has no host binding.
 
@@ -18,12 +20,13 @@ Clone the repository onto the VPS, then run from its root.
 node infra/netcup/setup.mjs
 cd infra/netcup
 sudoedit .env
+node lock-images.mjs
 node preflight.mjs
 docker compose up -d --build
 docker compose ps
 ```
 
-The setup script preserves existing encryption keys on repeated runs. Keep the directory owned by the administrator who runs these commands. Run privileged scripts using `sudo sh ...` if Docker or private certificate files require root. Never commit `.env`, secrets, mail data, certificates, or backup archives. Pin the Stalwart and Caddy image tags to tested release versions or digests before a production rollout. The initial defaults track their supported major versions.
+The setup script preserves existing encryption keys on repeated runs. Keep the directory owned by the administrator who runs these commands. Run privileged scripts using `sudo sh ...` if Docker or private certificate files require root. Never commit `.env`, secrets, mail data, certificates, or backup archives. Run lock-images.mjs to pin Stalwart, Caddy and the Node base image to immutable digests. Production preflight rejects floating tags. Set MAIL_PUBLIC_IPV4 to the server address. The initial defaults are bootstrap references only.
 
 Caddy obtains HTTPS certificates for both hostnames. The mail hostname initially returns 503 so the Stalwart bootstrap wizard stays private. The app starts with registration disabled. The placeholder management token permits app startup, but provisioning cannot work until a real token is configured.
 
@@ -51,17 +54,11 @@ sudo sh sync-tls.sh
 
 In Stalwart's Settings → TLS → Certificates, create a file certificate with certificate path `/etc/stalwart/tls/mail.crt` and private key path `/etc/stalwart/tls/mail.key`. Select it as the default certificate and reload TLS or restart mail. These paths are inside the container. The stock image must have permission to read the root-owned key. If configuring a non-root mail image, explicitly grant its UID read access while keeping the key private.
 
-Install an hourly root cron entry using the absolute path to the clone. The script checks certificate validity and key pairing, copies only changed certificates, and restarts Stalwart to load them. Renewal causes a brief mail interruption. Monitor nonzero exits and certificate expiration.
-
-```cron
-17 * * * * /bin/sh /opt/CourierMail/infra/netcup/sync-tls.sh >> /var/log/courier-tls.log 2>&1
-```
-
-Adjust `/opt/CourierMail` to the actual clone. Keep Caddy data persistent. After renewal, test the presented certificate on both HTTPS and IMAPS. The maintenance lock serializes certificate copying with the backup script.
+Use the monitored systemd timers in [Operations](OPERATIONS.md) for hourly TLS renewal, five-minute monitoring, and daily encrypted offsite backup. Configure the restic repository and independent incident webhook first. TLS replacement stages the pair before stopping mail, preserves the previous pair for rollback, and restarts only a previously running mail service. The maintenance lock serializes renewal and cold backup. Verify the presented certificate after renewal.
 
 ## Open the service
 
-Set `MAIL_ROUTE=mail_ready` and temporarily `ALLOW_REGISTRATION=true` in `.env`, then run `node preflight.mjs` and `docker compose up -d`. Open the app's `/admin`, create the owner account, then set `ALLOW_REGISTRATION=false` and run `docker compose up -d` again. Public registration is an organization signup facility, so minimize this initial window.
+Keep `MAIL_ROUTE=mail_offline` while bootstrapping. Temporarily set `ALLOW_REGISTRATION=true`, recreate app, create the owner through `/admin`, then set registration back to false and recreate app. Configure your own Stalwart notification mailbox and protected SMTP password, complete an encrypted offsite backup, verify the mail certificate, and install/test the monitored timers. Set `MAIL_ROUTE=mail_ready` only after those prerequisites; run `node preflight.mjs` and `docker compose up -d --build`. Public registration is an organization signup facility, so minimize its initial window.
 
 Add the business domain, verify the Zavrill TXT challenge, and activate hosting. Publish the actual Stalwart-generated DKIM selector and public key. Publish MX pointing to the mail hostname, SPF authorizing the sending IP, and DMARC with a monitored reporting address. Start with a reporting policy and tighten it after inspecting legitimate traffic. Add abuse@ and postmaster@ handling. Additional customer domains require their own ownership checks, DNS, and DKIM configuration.
 
@@ -75,9 +72,7 @@ sudo sh backup.sh
 
 This makes a cold snapshot of SQLite, Stalwart configuration and data, `.env`, secrets, TLS files, and Caddy data. It briefly stops all services and restarts only those previously running, including after a backup error. Archive checksums are included. Backups contain passwords, private keys, and messages. Encrypt and transfer them off the VPS, restrict access, and set retention. A backup on this server alone is insufficient.
 
-For a restore rehearsal, use an isolated replacement VPS with no live DNS or public mail access. Check `sha256sum -c SHA256SUMS`. Use the same source revision and image versions as the backup. Extract `host-config.tar.gz` into its `infra/netcup` directory, preserving ownership and permissions. Inspect the archives before extraction and use only backups you control. Run `docker compose create` to create empty volumes. Use `docker inspect` on those containers to find the NEW named volumes for `/var/data/courier`, `/etc/stalwart`, and `/var/lib/stalwart`. Restore their corresponding `app-data.tar.gz`, `mail-config.tar.gz`, and `mail-data.tar.gz` archives only into empty volumes.
-
-Follow the archive names present in the backup rather than assuming old Docker volume names. Never overwrite an existing production volume during a rehearsal. Preserve APP_SECRET exactly or encrypted mailbox sessions cannot be recovered. Recreate containers, verify users, mailboxes, message counts, authentication, queues, and TLS before pointing DNS at a restored host.
+Use the fresh-host restore command and offsite restic workflow in [Operations](OPERATIONS.md). The restore command refuses existing runtime directories, existing project containers, and nonempty target volumes. Restore on an isolated replacement VPS with no live DNS or public mail access, using the matching source and image lock. Preserve APP_SECRET exactly. Verify messages, accounts, MFA, queues, and TLS before pointing DNS at the replacement.
 
 ## Moving existing Render data
 

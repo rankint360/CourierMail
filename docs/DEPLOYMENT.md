@@ -1,5 +1,7 @@
 # Deploy Zavrill
 
+For the combined Netcup deployment, use [NETCUP.md](NETCUP.md) and [OPERATIONS.md](OPERATIONS.md). This page retains the alternative Render setup. Install dependencies with `npm ci --ignore-scripts` for local execution.
+
 Zavrill has two runtime components. The business application and webmail run on Render. Stalwart runs on a host that accepts public SMTP and IMAP connections. The domain can be selected after the application is deployed.
 
 ## Application on Render

@@ -1,0 +1,13 @@
+ALTER TABLE users ADD COLUMN verified_at TEXT;
+ALTER TABLE users ADD COLUMN mfa_secret TEXT;
+ALTER TABLE users ADD COLUMN mfa_pending TEXT;
+ALTER TABLE users ADD COLUMN mfa_last_step INTEGER NOT NULL DEFAULT -1;
+ALTER TABLE users ADD COLUMN recovery_codes TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE mailboxes ADD COLUMN desired_json TEXT;
+ALTER TABLE mailboxes ADD COLUMN team_blocked INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE mailboxes ADD COLUMN sync_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE mailboxes ADD COLUMN retry_at INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE mailboxes ADD COLUMN used_bytes INTEGER;
+ALTER TABLE mailboxes ADD COLUMN usage_checked_at TEXT;
+CREATE TABLE account_tokens (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), purpose TEXT NOT NULL, expires INTEGER NOT NULL);
+CREATE INDEX account_tokens_expiry ON account_tokens(expires);

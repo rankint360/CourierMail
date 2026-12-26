@@ -1,3 +1,17 @@
+# Current deployment readiness — 2026-12-25
+
+Zavrill now includes recovery/email verification, authenticator MFA with replay protection and single-use recovery codes, mailbox password rotation, durable mailbox reconciliation and team suspension, independent manual suspension state, measured provider storage, organization entitlements and webmail sending limits. Business Admin exposes the new controls using the existing design. Webmail polls for updates and shows provider recipient delivery status when available.
+
+Netcup preparation now includes immutable image locking enforced by production preflight, configured resource bounds and proxy headers/body limits, versioned transactional database migrations, SMTP notifications through the self-hosted mail server, staged TLS replacement/rollback, root systemd timers, disk/queue/TLS/DNS/backup monitoring and failure webhook support, encrypted offsite restic backup, and a fresh-host restore command that refuses existing installations. Read docs/OPERATIONS.md and the updated docs/NETCUP.md before deployment.
+
+Validation: 35 automated tests pass locally, including production HTTP, migration of a legacy database, reconciliation across a restart, DNS boundaries, suspension failure/retry, manual suspension preservation, credential isolation, MFA/recovery and quota/rate limits. Build, JavaScript syntax, shell syntax and git diff checks pass. Linux Compose/Caddy/container/restore validation is included in GitHub Actions; its result will be recorded below after push. Docker is unavailable on this workstation. Browser preview review timed out; HTTP/assets are tested but no new visual verification is claimed.
+
+A separate manually invoked real-Stalwart staging acceptance workflow now covers management lookup/provisioning, JMAP, SMTP/IMAP login, password rotation, aliases, quota persistence, local SMTP delivery, suspension/restoration and relay rejection. It has NOT run: no Netcup/staging host or credentials have been supplied. Final domain registration/DNS/PTR, certificate issuance, internet delivery and authentication-header evidence, actual quota enforcement, held-session revocation, real offsite restore and incident-alert delivery remain launch gates. Automatic billing and native store apps are not implemented; entitlements are operator-managed and device apps remain PWAs.
+
+The existing private Sites preview could not be updated: source credential creation returned `project_not_found` for the retained project identity. No replacement Site or audience change was made. GitHub publication and CI evidence are recorded below.
+
+---
+
 # Zavrill Status
 
 Updated November 25, 2026, America/Los_Angeles.

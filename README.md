@@ -4,17 +4,20 @@
 
 The [design system](docs/DESIGN_SYSTEM.md) documents the folded-Z logo, palette, typography, and reusable components. Open `/design-system` on the app host for the visual reference and downloadable SVG assets.
 
-A business email platform with organization administration, domain verification, mailbox provisioning, webmail, and installable desktop/mobile web apps. Stalwart v1 supplies the mail engine. The original Fastmail connection remains available for standalone webmail. Requires Node.js 24 or later and has no npm dependencies.
+A business email platform with organization administration, domain verification, mailbox provisioning, webmail, and installable desktop/mobile web apps. Stalwart v1 supplies the mail engine. The original Fastmail connection remains available for standalone webmail. Requires Node.js 24 or later. SMTP notifications use Nodemailer; authenticator MFA uses OTPAuth. Dependencies are pinned in package-lock.json.
 
 ## Run locally
 
 ```powershell
+npm ci --ignore-scripts
 npm start
 ```
 
 Open http://127.0.0.1:4173 for webmail and http://127.0.0.1:4173/admin for business administration. Local development stores the business database in ignored `.data/` and creates a local encryption key. The local server binds to loopback. Demo messages, attachments, settings, and recovery drafts are retained in IndexedDB. Demo sending adds a message to the demo Sent folder.
 
 ## Business email hosting
+
+Read the [operations and release gates](docs/OPERATIONS.md) for MFA/recovery, provisioning retries, plan limits, sending controls, monitoring, encrypted offsite backups, restore/rollback, and real Stalwart acceptance testing. Provisioned mailboxes and passing app health do not prove internet deliverability.
 
 For Zavrill and Stalwart on one Netcup VPS, use the [combined Netcup deployment guide](docs/NETCUP.md). It includes Caddy HTTPS, private mail initialization, persistent volumes, file secrets, mail TLS renewal, backups, and Render migration steps.
 
@@ -28,7 +31,7 @@ See [deployment instructions](docs/DEPLOYMENT.md) for the Render Blueprint, serv
 
 Zavrill is a progressive web app. Install it from a supported desktop/Android browser, or use Safari's Add to Home Screen on iOS. The service worker caches the application shell and excludes mail API responses. Browser-local draft recovery is available. Native app-store packages and signed installers are not included.
 
-## Connect real email
+## Optional standalone Fastmail compatibility
 
 Create a Fastmail JMAP API token with **Email** and **Email submission** scopes. Fastmail Basic plans do not support API tokens. See https://www.fastmail.help/hc/en-us/articles/5254602856719-API-tokens.
 

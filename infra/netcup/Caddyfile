@@ -12,6 +12,17 @@
 
 {$APP_HOSTNAME} {
     encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        X-Frame-Options DENY
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
+    request_body {
+        max_size 12MB
+    }
     reverse_proxy app:10000
 }
 

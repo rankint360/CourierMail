@@ -1,0 +1,22 @@
+name: Real Stalwart staging acceptance
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mail:
+    environment: mail-acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - name: Test controlled staging mail server
+        run: node scripts/mail-acceptance.mjs
+        env:
+          RUN_MAIL_ACCEPTANCE: 'true'
+          MAIL_SERVER_URL: ${{ secrets.MAIL_SERVER_URL }}
+          MAIL_ADMIN_TOKEN: ${{ secrets.MAIL_ADMIN_TOKEN }}

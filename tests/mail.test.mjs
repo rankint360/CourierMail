@@ -27,6 +27,19 @@ test('hosted mailbox requires authenticated identity', async () => {
   const response = await worker.fetch(new Request(root + '/api/mailboxes'), { FASTMAIL_API_TOKEN: 'test-token' });
   assert.equal(response.status, 401);
 });
+
+test('delivery status preserves failed and queued recipient results without claiming delivery', async () => {
+  mock((method, args) => {
+    if (method === 'EmailSubmission/query') { assert.deepEqual(args.filter.emailIds, ['message']); return { ids: ['submission'] }; }
+    if (method === 'EmailSubmission/get') return { list: [{ id: 'submission', undoStatus: 'final', deliveryStatus: { 'recipient@example.test': { delivered: 'no', smtpReply: '550 User unknown' }, 'retry@example.test': { delivered: 'queued', smtpReply: '451 Retry later' } } }] };
+    throw Error('Unexpected method');
+  });
+  const response = await worker.fetch(new Request(root + '/api/delivery?id=message'), env);
+  const data = await response.json();
+  assert.equal(response.status, 200); assert.equal(data.available, true);
+  assert.equal(data.submissions[0].deliveryStatus['recipient@example.test'].delivered, 'no');
+  assert.equal(data.submissions[0].deliveryStatus['retry@example.test'].delivered, 'queued');
+});
 test('cross-origin writes are rejected before accessing the provider', async () => {
   const request = new Request(root + '/api/change', { method: 'POST', headers: { Origin: 'https://untrusted.example' }, body: '{}' });
   assert.equal((await worker.fetch(request, env)).status, 403);

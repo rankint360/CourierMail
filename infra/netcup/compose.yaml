@@ -2,6 +2,8 @@ services:
   app:
     build:
       context: ../..
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
     init: true
     restart: unless-stopped
     environment:
@@ -15,7 +17,22 @@ services:
       MAIL_ADMIN_TOKEN_FILE: /run/secrets/mail_admin_token
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
       MAX_MAILBOXES_PER_ORG: 25
-    secrets: [app_secret, mail_admin_token]
+      MAX_DOMAINS_PER_ORG: ${MAX_DOMAINS_PER_ORG:-10}
+      MAX_SENDS_PER_HOUR: ${MAX_SENDS_PER_HOUR:-100}
+      MAX_SENDS_PER_ORG_DAY: ${MAX_SENDS_PER_ORG_DAY:-1000}
+      TRUST_PROXY: 'true'
+      MAIL_PUBLIC_IPV4: ${MAIL_PUBLIC_IPV4:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_TLS_SERVERNAME: ${MAIL_HOSTNAME}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      NOTIFICATION_FROM: ${NOTIFICATION_FROM:-}
+      NODE_OPTIONS: --max-old-space-size=384
+    secrets: [app_secret, mail_admin_token, smtp_password]
+    mem_limit: 768m
+    pids_limit: 128
+    security_opt: ['no-new-privileges:true']
     volumes:
       - app-data:/var/data/courier
     healthcheck:
@@ -28,7 +45,10 @@ services:
       driver: json-file
       options: {max-size: 20m, max-file: '5'}
   mail:
-    image: stalwartlabs/stalwart:${STALWART_TAG:-v1}
+    image: ${STALWART_IMAGE:-stalwartlabs/stalwart:v1}
+    mem_limit: 2g
+    pids_limit: 256
+    security_opt: ['no-new-privileges:true']
     init: true
     restart: unless-stopped
     ports:
@@ -44,7 +64,10 @@ services:
       - ./tls:/etc/stalwart/tls:ro
     logging: *logging
   proxy:
-    image: caddy:${CADDY_TAG:-2-alpine}
+    image: ${CADDY_IMAGE:-caddy:2-alpine}
+    mem_limit: 256m
+    pids_limit: 128
+    security_opt: ['no-new-privileges:true']
     restart: unless-stopped
     ports: ['80:80', '443:443', '443:443/udp']
     environment:
@@ -65,6 +88,8 @@ secrets:
     file: ./secrets/app_secret
   mail_admin_token:
     file: ./secrets/mail_admin_token
+  smtp_password:
+    file: ./secrets/smtp_password
 volumes:
   app-data:
   mail-config:

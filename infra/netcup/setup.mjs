@@ -12,4 +12,5 @@ async function create(path, content) {
 await create('.env', await readFile('.env.example', 'utf8'));
 await create('secrets/app_secret', randomBytes(48).toString('hex'));
 await create('secrets/mail_admin_token', 'UNCONFIGURED');
+await create('secrets/smtp_password', 'UNCONFIGURED');
 console.log(`Prepared ${resolve('.')}. Edit .env and replace the mail token after private Stalwart setup. Existing keys were preserved.`);

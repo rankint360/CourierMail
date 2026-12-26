@@ -2,7 +2,7 @@ name: Netcup deployment checks
 on:
   push:
     branches: [main]
-    paths: ['infra/netcup/**', 'platform/**', 'Dockerfile', 'tests/**', '.github/workflows/netcup.yml']
+    paths: ['infra/netcup/**', 'platform/**', 'scripts/**', 'web/**', 'server/**', 'package*.json', 'build.mjs', 'Dockerfile', 'tests/**', '.github/workflows/netcup.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,6 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: npm ci --ignore-scripts
       - run: npm test
       - name: Prepare private fixture
         run: node infra/netcup/setup.mjs
@@ -22,8 +23,7 @@ jobs:
         working-directory: infra/netcup
         run: |
           docker compose config --quiet
-          sh -n backup.sh
-          sh -n sync-tls.sh
+          for script in ./*.sh; do sh -n "$script"; done
           sh -n ../../platform/entrypoint.sh
       - name: Validate both Caddy routes
         working-directory: infra/netcup
@@ -39,6 +39,24 @@ jobs:
             sleep 2
           done
           exit 1
+      - name: Rehearse cold backup and restore into isolated empty volumes
+        run: |
+          docker compose -f infra/netcup/compose.yaml create mail
+          sudo sh infra/netcup/backup.sh
+          snapshot="$(find "$PWD/infra/netcup/backups" -mindepth 1 -maxdepth 1 -type d | sort | tail -n 1)"
+          mkdir -p /tmp/zavrill-restore
+          git archive HEAD | tar -x -C /tmp/zavrill-restore
+          cd /tmp/zavrill-restore/infra/netcup
+          sudo env COMPOSE_PROJECT_NAME=zavrill-restore sh restore.sh "$snapshot"
+          COMPOSE_PROJECT_NAME=zavrill-restore docker compose up -d app
+          for attempt in $(seq 1 30); do
+            if COMPOSE_PROJECT_NAME=zavrill-restore docker compose exec -T app node -e "fetch('http://127.0.0.1:10000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+              COMPOSE_PROJECT_NAME=zavrill-restore docker compose exec -T app node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync('/var/data/courier/courier.sqlite');if(db.prepare('PRAGMA integrity_check').get().integrity_check!=='ok')process.exit(1)"
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
       - name: Container logs on failure
         if: failure()
         working-directory: infra/netcup
@@ -46,4 +64,9 @@ jobs:
       - name: Remove isolated CI resources
         if: always()
         working-directory: infra/netcup
-        run: docker compose down --volumes --remove-orphans
+        run: |
+          docker compose down --volumes --remove-orphans
+          if test -f /tmp/zavrill-restore/infra/netcup/.env; then
+            cd /tmp/zavrill-restore/infra/netcup
+            COMPOSE_PROJECT_NAME=zavrill-restore docker compose down --volumes --remove-orphans
+          fi

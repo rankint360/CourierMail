@@ -30,6 +30,8 @@ test('production HTTP entrypoint serves the app and business API with persistent
   const manifest = await (await fetch(origin + '/manifest.webmanifest')).json();
   assert.equal(manifest.display, 'standalone');
   assert.equal((await fetch(origin + '/api/messages')).status, 401);
+  const connection = await (await fetch(origin + '/api/config')).json();
+  assert.equal(connection.provider, 'Zavrill'); assert.equal(connection.configured, false);
   const response = await fetch(origin + '/api/platform/register', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'HTTP Test', business: 'HTTP Test Studio', email: 'http-test@example.com', password: 'http-test-password-123' }) });
   assert.equal(response.status, 200);
   const cookie = response.headers.get('Set-Cookie').split(';')[0];

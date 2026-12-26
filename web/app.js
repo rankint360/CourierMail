@@ -375,6 +375,11 @@ function confirmAction(title, message, label = 'Confirm') {
   });
 }
 function openSettings(tab = 'account') {
+  if (['Zavrill', 'Courier Mail'].includes(providerName) && tab === 'account' && (state.mode !== 'live' || !state.configured)) {
+    $('#settings').innerHTML = `<div class="modal-head"><h2>Your Zavrill mailbox</h2>${button('close-settings', 'x', 'Close settings')}</div><div class="settings-content"><p>You’re exploring the demo mailbox. Sign in through Business Admin, activate an assigned mailbox, and choose Open mailbox to connect your organization’s email service.</p><p><a class="outline-button" href="/admin">Open Business Admin</a></p><p>Fastmail is optional standalone compatibility and is not required for Zavrill hosting.</p></div>`;
+    if (!$('#settings').open) $('#settings').showModal();
+    return;
+  }
   if (['Zavrill', 'Courier Mail'].includes(providerName) && tab === 'account') {
     $('#settings').innerHTML = `<div class="modal-head"><h2>Mailbox settings</h2>${button('close-settings', 'x', 'Close settings')}</div><div class="settings-content"><div class="connection-note"><strong>${escapeHTML(state.profile.email)}</strong>Connected to your organization’s mail service.</div><form id="settings-form"><label for="signature">Email signature</label><textarea id="signature" name="signature">${escapeHTML(state.profile.signature)}</textarea><div class="settings-footer"><button class="primary" type="submit">Save settings</button></div></form><p><button class="outline-button" data-action="settings-tab" data-tab="drafts">Recovered drafts</button></p><p><a href="/admin">Manage your business account and devices</a></p></div>`;
     if (!$('#settings').open) $('#settings').showModal();

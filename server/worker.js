@@ -46,7 +46,7 @@ function checkSet(result) {
 const summary = ['id', 'threadId', 'mailboxIds', 'keywords', 'from', 'to', 'subject', 'preview', 'receivedAt', 'hasAttachment', 'size'];
 async function api(request, env, url) {
   const mailToken = env.MAIL_AUTHORIZATION || env.FASTMAIL_API_TOKEN;
-  if (url.pathname === '/api/config') return json({ configured: Boolean(mailToken), provider: env.MAIL_AUTHORIZATION ? 'Zavrill' : 'Fastmail' });
+  if (url.pathname === '/api/config') return json({ configured: Boolean(mailToken), provider: env.MAIL_AUTHORIZATION || env.PLATFORM_HOSTED === 'true' ? 'Zavrill' : 'Fastmail' });
   if (!mailToken) return json({ error: 'Sign in to your mailbox through Business Admin or configure the Fastmail connection.' }, 503);
   if (env.LOCAL_DEVELOPMENT !== 'true' && !request.headers.get('oai-authenticated-user-id')) return json({ error: 'Sign in to access this mailbox.' }, 401);
   if (env.OWNER_ID && request.headers.get('oai-authenticated-user-id') !== env.OWNER_ID && env.LOCAL_DEVELOPMENT !== 'true') return json({ error: 'This mailbox belongs to another user.' }, 403);
@@ -146,7 +146,7 @@ async function api(request, env, url) {
     if (!email.list[0]?.keywords?.$draft) fail('This message is no longer a draft.', 409);
     if (!['to', 'cc', 'bcc'].some(k => email.list[0][k]?.length)) fail('Add at least one recipient.');
     const sent = boxes.list.find(x => x.role === 'sent');
-    if (!sent) fail('Create a Sent folder in Fastmail first.', 409);
+    if (!sent) fail('Create a Sent folder on your mail server first.', 409);
     const [result] = await call(ctx, [['EmailSubmission/set', { ifInState: state.state, create: { send: { emailId: body.id, identityId: body.identityId } }, onSuccessUpdateEmail: { '#send': { mailboxIds: { [sent.id]: true }, 'keywords/$draft': null, 'keywords/$seen': true } } }]]);
     checkSet(result);
     return json({ ok: true });

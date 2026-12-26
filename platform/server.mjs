@@ -44,7 +44,7 @@ const server = http.createServer(async (req, res) => {
       if (production && pathname.startsWith('/api/') && pathname !== '/api/config' && !context) response = Response.json({ error: 'Sign in to your business mailbox first.' }, { status: 401 });
       else {
         if (production && context) platform.authorizeMailAction(request);
-        response = await worker.fetch(request, { ...env, ...(production ? { FASTMAIL_API_TOKEN: undefined } : {}), ...(context || {}), LOCAL_DEVELOPMENT: 'true' });
+        response = await worker.fetch(request, { ...env, ...(production ? { FASTMAIL_API_TOKEN: undefined, PLATFORM_HOSTED: 'true' } : {}), ...(context || {}), LOCAL_DEVELOPMENT: 'true' });
       }
     }
     res.writeHead(response.status, Object.fromEntries(response.headers));

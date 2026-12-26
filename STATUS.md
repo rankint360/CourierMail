@@ -8,7 +8,7 @@ Validation: 35 automated tests pass locally, including production HTTP, migratio
 
 A separate manually invoked real-Stalwart staging acceptance workflow now covers management lookup/provisioning, JMAP, SMTP/IMAP login, password rotation, aliases, quota persistence, local SMTP delivery, suspension/restoration and relay rejection. It has NOT run: no Netcup/staging host or credentials have been supplied. Final domain registration/DNS/PTR, certificate issuance, internet delivery and authentication-header evidence, actual quota enforcement, held-session revocation, real offsite restore and incident-alert delivery remain launch gates. Automatic billing and native store apps are not implemented; entitlements are operator-managed and device apps remain PWAs.
 
-The existing private Sites preview could not be updated: source credential creation returned `project_not_found` for the retained project identity. No replacement Site or audience change was made. GitHub publication and CI evidence are recorded below.
+The existing private Sites preview could not be updated: source credential creation returned `project_not_found` for the retained project identity. No replacement Site or audience change was made. GitHub publication and CI evidence are recorded below. Production mailbox settings now direct unconnected users to Zavrill Business Admin; Fastmail remains optional standalone compatibility. PWA shell cache version is v7.
 
 ---
 
@@ -145,4 +145,4 @@ Unread triage is published as private Site version 6, deployment appgdep_6b0920d
 
 ## Netcup readiness publication evidence — 2026-12-25
 
-Application source is pushed to GitHub commit b88962fa13fd2bb746e7afca059e3ea9c092174b. Its complete source tree matches the local tree f68da6c2baa504ea53fc1f616dae7fd8d1a42d75. [Linux validation and restore rehearsal](https://github.com/rankint360/CourierMail/actions/runs/51885168438) succeeded. A follow-up strengthens DKIM checks to require the server-generated public key rather than any published key, validates a single DMARC policy, and records browser QA. Final follow-up validation is recorded below when complete.
+Application source is pushed to GitHub commit b88962fa13fd2bb746e7afca059e3ea9c092174b. Its complete source tree matches the local tree f68da6c2baa504ea53fc1f616dae7fd8d1a42d75. [Linux validation and restore rehearsal](https://github.com/rankint360/CourierMail/actions/runs/51885168438) succeeded. Follow-up commit 6b3c0f672a46ca468f401af9aa41d609ffa1c804 strengthens DKIM checks to require the server-generated public key, validates a single DMARC policy, and records browser QA. Its [Linux validation](https://github.com/rankint360/CourierMail/actions/runs/51885430274) also passed, including the restore rehearsal. The final provider-label/cache update passes all 35 local tests; its publication result is recorded below.

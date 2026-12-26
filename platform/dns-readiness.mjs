@@ -7,6 +7,11 @@ export async function deliveryDns(domain, env, dns = resolver) {
   // Explicit selectors avoid treating a generated DKIM key as a published key.
   const zone = JSON.parse(domain.dns_json || '{}').providerZone || '';
   const selectors = [...new Set([...zone.matchAll(/([a-zA-Z0-9_-]+)\._domainkey\b/g)].map(x => x[1]))];
+  const publicKey = value => value.match(/(?:^|;)\s*p\s*=\s*([^;\s]+)/i)?.[1];
+  const expectedKeys = new Map(selectors.map(selector => {
+    const line = zone.split(/\r?\n/).find(line => line.includes(selector + '._domainkey')) || '';
+    return [selector, publicKey([...line.matchAll(/"([^"]*)"/g)].map(x => x[1]).join(''))];
+  }));
   const safe = async fn => { try { return await fn(); } catch { return []; } };
   const [addresses, ptr, txt, mx, ...dkim] = await Promise.all([
     safe(() => dns.resolve4(hostname)), ip ? safe(() => dns.reverse(ip)) : [], safe(() => dns.resolveTxt(domain.name)), safe(() => dns.resolveMx(domain.name)),
@@ -21,7 +26,7 @@ export async function deliveryDns(domain, env, dns = resolver) {
     if (ip && terms.length === 2 && terms[0] === `ip4:${ip}` && terms[1] === '-all') result.spfAuthorization = 'verified';
     if (ip && terms.length === 2 && terms[0] === 'mx' && terms[1] === '-all' && result.address && mx.some(x => clean(x.exchange) === hostname)) result.spfAuthorization = 'verified';
   }
-  result.dkimSelectors = selectors.filter((selector, i) => dkim[i].some(parts => /^v=DKIM1;/i.test(parts.join('')) && /(?:^|;)\s*p=\s*[^;\s]+/i.test(parts.join(''))));
+  result.dkimSelectors = selectors.filter((selector, i) => expectedKeys.get(selector) && dkim[i].some(parts => /^v=DKIM1;/i.test(parts.join('')) && publicKey(parts.join('')) === expectedKeys.get(selector)));
   result.dkim = selectors.length > 0 && result.dkimSelectors.length === selectors.length;
   return result;
 }

@@ -77,7 +77,8 @@ export function createPlatform(store, env, dependencies = {}) {
     const mx = values(1).map(x => x.exchange.toLowerCase().replace(/\.$/, ''));
     const expected = (env.MAIL_HOSTNAME || '').toLowerCase();
     const spf = values(2).map(x => x.join('')).filter(x => x.startsWith('v=spf1'));
-    const dmarc = values(3).map(x => x.join('')).some(x => x.startsWith('v=DMARC1;'));
+    const policies = values(3).map(x => x.join('')).filter(x => x.startsWith('v=DMARC1;'));
+    const dmarc = policies.length === 1 && /(?:^|;)\s*p=(none|quarantine|reject)\s*(?:;|$)/.test(policies[0]);
     const delivery = await deliveryDns(domain, env, dependencies.dns);
     const mxReady = expected ? mx.includes(expected) : false;
     return { ownership, mx: mxReady, spf: spf.length === 1, dmarc, ...delivery, dnsReady: ownership && mxReady && spf.length === 1 && dmarc && delivery.address && delivery.ptr && delivery.dkim && delivery.spfAuthorization === 'verified', deliveryVerified: false, checkedAt: now(), mxRecords: mx };

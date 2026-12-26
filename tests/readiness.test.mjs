@@ -47,6 +47,8 @@ test('DNS readiness checks published DKIM, supported SPF authorization and forwa
   assert.equal(ready.ptr, true); assert.equal(ready.spfAuthorization, 'verified'); assert.equal(ready.dkim, true);
   const missing = await deliveryDns(domain, env, { ...dns, async resolveTxt(name) { return [[name.startsWith('key1.') ? 'v=DKIM1; p=' : 'v=spf1 include:external.test -all']]; }, async reverse() { return ['other.example.test']; } });
   assert.equal(missing.ptr, false); assert.equal(missing.spfAuthorization, 'unverified'); assert.equal(missing.dkim, false);
+  const staleKey = await deliveryDns(domain, env, { ...dns, async resolveTxt(name) { return [[name.startsWith('key1.') ? 'v=DKIM1; p=outdated' : 'v=spf1 mx -all']]; } });
+  assert.equal(staleKey.dkim, false);
 });
 
 test('notification SMTP refuses plaintext ports and does not imply configured delivery', () => {
